@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>æçååæ¥è®°</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Serif SC',serif;background:#F5F0E8;color:#3D2B1F;min-height:100dvh;display:flex;justify-content:center}
+.app{width:100%;max-width:420px;min-height:100dvh;display:flex;flex-direction:column;background:#FFFDF8;box-shadow:0 0 40px rgba(139,90,43,.1)}
+.loading-overlay{position:fixed;inset:0;background:rgba(245,240,232,.92);backdrop-filter:blur(6px);z-index:200;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+.loading-overlay.hidden{display:none}
+.spinner{width:38px;height:38px;border:3px solid #E8DDD0;border-top-color:#8B5A2B;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:.82rem;color:#9B8B7A;letter-spacing:.04em}
+.header{padding:16px 20px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #E8DDD0;flex-shrink:0}
+.header h1{font-size:1.05rem;font-weight:600;color:#8B5A2B;letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+.header p{font-family:'DM Mono',monospace;font-size:.62rem;color:#9B8B7A;margin-top:2px;letter-spacing:.04em}
+.edit-btn{width:32px;height:32px;border-radius:8px;border:1.5px solid #E8DDD0;background:transparent;color:#9B8B7A;font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.edit-btn.active{border-color:#8B5A2B;color:#8B5A2B;background:rgba(139,90,43,.08)}
+.edit-banner{display:none;background:rgba(192,57,43,.08);border-bottom:1px solid rgba(192,57,43,.18);padding:7px 16px;font-size:.7rem;color:#c0392b;text-align:center;align-items:center;justify-content:center;gap:8px;flex-shrink:0}
+.edit-banner.show{display:flex}
+.edit-banner button{background:#c0392b;color:#fff;border:none;border-radius:5px;padding:3px 9px;font-size:.66rem;cursor:pointer}
+.month-nav{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 6px;flex-shrink:0}
+.month-nav button{width:32px;height:32px;border-radius:50%;border:1.5px solid #E8DDD0;background:transparent;color:#8B5A2B;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .18s ease}
+.month-nav button:active{transform:scale(.92);background:#F5F0E8}
+.month-nav .month-label{font-family:'DM Mono',monospace;font-size:.82rem;font-weight:500;color:#3D2B1F}
+.week-header{display:grid;grid-template-columns:repeat(7,1fr);padding:0 10px;flex-shrink:0}
+.week-header span{text-align:center;font-size:.6rem;color:#9B8B7A;padding:4px 0}
+.week-header span:nth-child(6),.week-header span:nth-child(7){color:#D4A574}
+.calendar-wrap{flex:1;padding:4px 10px 8px;overflow:hidden;display:flex;flex-direction:column}
+.calendar{display:flex;flex-direction:column;gap:3px;flex:1}
+.calendar-week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.day-cell{height:72px;border-radius:10px;border:1.5px solid #E8DDD0;background:#FFFDF8;display:flex;flex-direction:column;padding:5px;cursor:pointer;transition:border-color .15s,transform .12s;position:relative;overflow:hidden}
+.day-cell:hover{border-color:#D4A574}
+.day-cell:active{transform:scale(.97)}
+.day-cell.other-month{opacity:.28;pointer-events:none}
+.day-cell.today{border-color:#C9925A;box-shadow:0 0 0 2px rgba(201,146,90,.18)}
+.day-cell.edit-active{border-color:#8B5A2B;background:rgba(139,90,43,.04)}
+.day-num{font-family:'DM Mono',monospace;font-size:.66rem;color:#9B8B7A;line-height:1;margin-bottom:2px;position:relative;z-index:2}
+.day-cell.today .day-num{color:#8B5A2B;font-weight:600}
+.stickers-row{position:absolute;bottom:4px;left:4px;right:4px;display:flex;flex-wrap:wrap;align-content:flex-end}
+.sticker{width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;margin-left:-7px;position:relative;transition:transform .15s;z-index:1}
+.sticker:first-child{margin-left:0}
+.sticker:hover{transform:scale(1.25) translateY(-3px);z-index:10}
+.sticker svg{width:26px;height:26px;filter:drop-shadow(1px 2px 3px rgba(139,90,43,.2))}
+.sticker.sticker-added{animation:stickerPop .3s ease-out}
+@keyframes stickerPop{0%{transform:scale(0) rotate(0)}70%{transform:scale(1.2) rotate(3deg)}100%{transform:scale(1) rotate(3deg)}}
+.sticker .x-btn{display:none;position:absolute;top:-5px;right:-5px;width:16px;height:16px;background:#c0392b;color:#fff;border-radius:50%;font-size:.62rem;text-align:center;line-height:16px;cursor:pointer;z-index:20;font-family:'DM Mono',monospace}
+.day-cell.edit-active .sticker .x-btn{display:flex;align-items:center;justify-content:center}
+.day-cell.edit-active .sticker svg{opacity:.35}
+.delete-hint{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#3D2B1F;color:#fff;font-size:.7rem;padding:6px 14px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;white-space:nowrap}
+.delete-hint.show{opacity:1}
+.sticker-bar{border-top:1px solid #E8DDD0;background:rgba(255,253,248,.95);backdrop-filter:blur(12px);padding:9px 16px;flex-shrink:0}
+.sticker-bar-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.sticker-bar-label{font-size:.6rem;color:#9B8B7A;letter-spacing:.06em}
+.sticker-bar-hint{font-size:.6rem;color:#8B5A2B;opacity:.85}
+.sticker-palette{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.sticker-palette::-webkit-scrollbar{display:none}
+.palette-item{flex-shrink:0;width:44px;height:44px;border-radius:10px;border:1.5px solid #E8DDD0;background:#FFFDF8;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .15s ease;gap:1px;position:relative}
+.palette-item:hover{border-color:#D4A574;transform:translateY(-2px);box-shadow:0 3px 8px rgba(139,90,43,.2)}
+.palette-item.picked{border-color:#8B5A2B;background:rgba(139,90,43,.08);box-shadow:0 0 0 2px rgba(139,90,43,.15)}
+.palette-item svg{width:20px;height:20px;filter:drop-shadow(1px 1px 2px rgba(139,90,43,.2))}
+.palette-item span{font-size:.46rem;color:#9B8B7A;margin-top:1px}
+.palette-item .pal-x{display:none;position:absolute;top:-7px;right:-7px;width:16px;height:16px;background:#c0392b;color:#fff;border-radius:50%;font-size:.6rem;line-height:16px;text-align:center;cursor:pointer;z-index:6;font-family:'DM Mono',monospace}
+.palette-item.edit-mode .pal-x{display:flex;align-items:center;justify-content:center}
+.palette-item.edit-mode{opacity:.5;cursor:default}
+.palette-item.edit-mode:hover{transform:none;box-shadow:none;border-color:#E8DDD0}
+.add-sticker-btn{flex-shrink:0;width:44px;height:44px;border-radius:10px;border:1.5px dashed #D4A574;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:2px;color:#D4A574;font-size:1.1rem;transition:all .15s}
+.add-sticker-btn:hover{border-color:#8B5A2B;color:#8B5A2B;transform:translateY(-2px)}
+.modal-overlay{position:fixed;inset:0;background:rgba(61,43,31,.35);backdrop-filter:blur(4px);z-index:50;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;padding:0 0 16px}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal-sheet{background:#FFFDF8;border-radius:16px 16px 0 0;padding:18px 22px;width:calc(100% - 32px);max-width:420px;transform:translateY(20px);transition:transform .25s ease;max-height:78vh;overflow-y:auto}
+.modal-overlay.show .modal-sheet{transform:translateY(0)}
+.modal-sheet h3{font-size:.92rem;font-weight:600;color:#3D2B1F;margin-bottom:4px}
+.modal-sheet .modal-sub{font-size:.7rem;color:#9B8B7A;margin-bottom:12px}
+.modal-stickers{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px;max-height:110px;overflow-y:auto}
+.modal-sticker-btn{width:44px;height:44px;border-radius:10px;border:1.5px solid #E8DDD0;background:#F5F0E8;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;position:relative}
+.modal-sticker-btn svg{width:26px;height:26px;filter:drop-shadow(1px 2px 3px rgba(139,90,43,.2))}
+.modal-sticker-btn:hover{border-color:#c0392b;background:rgba(192,57,43,.07)}
+.modal-close{width:100%;padding:9px;border-radius:9px;border:1.5px solid #E8DDD0;background:transparent;color:#9B8B7A;font-size:.78rem;cursor:pointer;transition:background .15s}
+.modal-close:hover{background:#F5F0E8}
+.empty-hint{text-align:center;padding:14px;color:#9B8B7A;font-size:.72rem;width:100%}
+.add-sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+.add-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px;border-radius:9px;border:1.5px solid #E8DDD0;background:#F5F0E8;cursor:pointer;transition:all .15s;font-size:.58rem;color:#9B8B7A}
+.add-option:hover{border-color:#D4A574;transform:translateY(-1px)}
+.add-option.chosen{border-color:#8B5A2B;background:rgba(139,90,43,.07)}
+.add-option svg{width:24px;height:24px;filter:drop-shadow(1px 1px 2px rgba(139,90,43,.2))}
+.custom-name-input{width:100%;padding:9px 11px;border-radius:8px;border:1.5px solid #E8DDD0;background:#F5F0E8;font-family:'Noto Serif SC',serif;font-size:.8rem;color:#3D2B1F;outline:none;margin-bottom:10px;transition:border-color .15s}
+.custom-name-input:focus{border-color:#8B5A2B}
+.custom-name-input::placeholder{color:#9B8B7A}
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="loading-overlay" id="loading"><div class="spinner"></div><div class="loading-text" id="loading-text">é¦æ¬¡å è½½ä¸­...</div></div>
+  <div id="screen-main" style="display:none;flex-direction:column;flex:1">
+    <div class="header">
+      <div><h1>æçååæ¥è®°</h1><p id="today-p"></p></div>
+      <button class="edit-btn" id="edit-btn">&#x270E;</button>
+    </div>
+    <div class="edit-banner" id="edit-banner"><span>ç¼è¾æ¨¡å¼ â ç¹å»è´´çëå é¤ Â· ç¹å»è´´çëæ¿ x å é¤èªå®ä¹è´´çë</span><button id="edit-done-btn">å®æ</button></div>
+    <div class="month-nav"><button id="prev-btn">&#x2039;</button><span class="month-label" id="month-label"></span><button id="next-btn">&#x203A;</button></div>
+    <div class="week-header"><span>ä¸</span><span>äº</span><span>ä¸</span><span>å</span><span>äº</span><span>å­</span><span>æ¥</span></div>
+    <div class="calendar-wrap"><div class="calendar" id="calendar"></div></div>
+    <div class="delete-hint" id="delete-hint">ç¼è¾æ¨¡å¼ä¸­ Â· ç¹å»æ¥ææ ¼å x å é¤è´´çë</div>
+    <div class="sticker-bar"><div class="sticker-bar-top"><span class="sticker-bar-label" id="bar-label">éæ©è´´çëï¼ç¹æ¥ææ·»å </span><span class="sticker-bar-hint" id="bar-hint"></span></div><div class="sticker-palette" id="palette"></div></div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal"><div class="modal-sheet"><h3 id="modal-date"></h3><p class="modal-sub" id="modal-sub"></p><div class="modal-stickers" id="modal-stickers"></div><button class="modal-close" id="modal-close">å³é­</button></div></div>
+<div class="modal-overlay" id="add-modal"><div class="modal-sheet"><h3>æ·»å èªå®ä¹è´´çë</h3><p class="modal-sub">éæ©å¾æ ï¼è¾å¥åç§°åæ·»å </p><div class="add-sticker-grid" id="add-sticker-grid"></div><input class="custom-name-input" id="custom-name" type="text" placeholder="èªå®ä¹åç§°ï¼éå¡«ï¼å¦âç¥éº¦æéâï¼" maxlength="6"><button class="modal-close" id="add-modal-close" style="background:#8B5A2B;color:#fff;border-color:#8B5A2B;font-size:.83rem;padding:10px;">æ·»å æ­¤è´´çë</button></div></div>
+<script>
+"var LIB=[" + ",".join(lib_items) + "];
+MK = "$2a$10$vUFTY1V6pQTICZph2GY4e.IurIGaj8/chdDYpBjzSk.0/UtYeQxe"
+
+SCRIPT = r"""
+var MASTER_KEY='""" + MK + r"""';
+var BIN_ID=localStorage.getItem('coffee_bin_id');
+var API_BASE=window.location.origin;
+var HEADERS={'Content-Type':'application/json'};
+var selectedSticker=null,editMode=false;
+var userStickers=[];
+var currentYear=null,currentMonth=null;
+
+function pad(n){return String(n).padStart(2,'0')}
+function daysInMonth(y,m){return new Date(y,m,0).getDate()}
+function firstDayOfMonth(y,m){var d=new Date(y,m-1,1).getDay();return d===0?7:d}
+function todayStr(){var d=new Date();return pad(d.getFullYear())+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function fmtDate(y,m,day){return y+'\u5e74'+(m<10?'0':'')+m+'\u6708'+day+'\u65e5'}
+function fmtMonth(y,m){return y+'\u5e74 '+(m<10?'0':'')+m+'\u6708'}
+function allStickers(){return LIB.concat(userStickers)}
+
+function loadBin(){
+  return fetch(API_BASE+'/api/data',{
+    headers:Object.assign({'X-Bin-ID':BIN_ID},HEADERS)
+  })
+    .then(function(r){return r.json()})
+    .then(function(d){return d.entries?d:{entries:[],stickers:[]}})
+    .catch(function(){return{entries:[],stickers:[]}});
+}
+function saveBin(data){
+  return fetch(API_BASE+'/api/data',{
+    method:'PUT',
+    headers:Object.assign({'X-Bin-ID':BIN_ID},HEADERS),
+    body:JSON.stringify(data)
+  }).catch(function(e){console.error('Save error',e)});
+}
+function initBin(){
+  return fetch(API_BASE+'/api/init',{method:'POST',headers:HEADERS})
+    .then(function(r){return r.json()})
+    .then(function(d){
+      if(d.bin_id){
+        localStorage.setItem('coffee_bin_id',d.bin_id);
+        BIN_ID=d.bin_id;
+        return d.bin_id;
+      }
+      throw new Error('No bin_id returned');
+    });
+}
+function loadData(){
+  if(!BIN_ID){
+    return initBin().then(function(){return loadBin()}).then(function(data){
+      window._entries=data.entries||[];userStickers=data.stickers||[];
+    });
+  }
+  return loadBin().then(function(data){
+    window._entries=data.entries||[];userStickers=data.stickers||[];
+  });
+}
+function getEntriesForDate(y,m,d){
+  var ds=pad(y)+'-'+pad(m)+'-'+pad(d);
+  return (window._entries||[]).filter(function(e){return e.date===ds});
+}
+function saveData(entries,stickers){
+  saveBin({entries:entries||window._entries||[],stickers:stickers||userStickers});
+}
+
+function buildCalendar(){
+  var container=document.getElementById('calendar');
+  container.innerHTML='';
+  document.getElementById('month-label').textContent=fmtMonth(currentYear,currentMonth);
+  var today=todayStr();
+  var days=daysInMonth(currentYear,currentMonth);
+  var firstDow=firstDayOfMonth(currentYear,currentMonth);
+  var prevM=currentMonth===1?12:currentMonth-1;
+  var prevY=currentMonth===1?currentYear-1:currentYear;
+  var prevDays=daysInMonth(prevY,prevM);
+  var nextM=currentMonth===12?1:currentMonth+1;
+  var nextY=currentMonth===12?currentYear+1:currentYear;
+  var offset=firstDow-1;
+  var dayCounter=1,nextCounter=1,weekDiv=null;
+  for(var i=0;i<42;i++){
+    if(i%7===0){weekDiv=document.createElement('div');weekDiv.className='calendar-week';container.appendChild(weekDiv)}
+    var cell=document.createElement('div');
+    cell.className='day-cell';
+    var y,m,d,isOther=false;
+    if(i<offset){d=prevDays-offset+i+1;y=prevY;m=prevM;isOther=true}
+    else if(dayCounter<=days){d=dayCounter++;y=currentYear;m=currentMonth}
+    else{d=nextCounter++;y=nextY;m=nextM;isOther=true}
+    var dateStr=pad(y)+'-'+pad(m)+'-'+pad(d);
+    if(isOther)cell.classList.add('other-month');
+    if(dateStr===today)cell.classList.add('today');
+    if(editMode)cell.classList.add('edit-active');
+    cell.innerHTML='<span class="day-num">'+d+'</span><div class="stickers-row"></div>';
+    var row=cell.querySelector('.stickers-row');
+    if(!isOther){
+      var dayEntries=getEntriesForDate(y,m,d);
+      for(var j=0;j<dayEntries.length;j++){
+        var e=dayEntries[j];
+        var sp=document.createElement('div');
+        sp.className='sticker';
+        sp.style.transform='rotate('+(e.rot||0)+'deg)';
+        sp.innerHTML=(e.sticker_svg||'')+'<div class="x-btn">x</div>';
+        (function(entry){
+          sp.querySelector('.x-btn').addEventListener('click',function(ev){
+            ev.stopPropagation();
+            if(!editMode)return;
+            var all=window._entries;
+            all=all.filter(function(e){return e.id!==entry.id});
+            window._entries=all;
+            saveData(all,userStickers);
+            buildCalendar();
+          });
+        })(e);
+        row.appendChild(sp);
+      }
+      (function(yy,mm,dd){
+        cell.addEventListener('click',function(e){
+          if(e.target.closest('.sticker'))return;
+          if(editMode)return;
+          if(!selectedSticker){openModal(yy,mm,dd);return}
+          var rot=(Math.random()*10-5).toFixed(1);
+          var newEntry={id:'e'+Date.now(),date:pad(yy)+'-'+pad(mm)+'-'+pad(dd),sticker_id:selectedSticker.id,sticker_label:selectedSticker.label,sticker_svg:selectedSticker.svg,rot:rot};
+          var all=window._entries||[];
+          all.push(newEntry);
+          window._entries=all;
+          saveData(all,userStickers);
+          selectedSticker=null;
+          document.querySelectorAll('.palette-item').forEach(function(x){x.classList.remove('picked')});
+          document.getElementById('bar-hint').textContent='';
+          buildCalendar();
+        });
+      })(y,m,d);
+    }
+    weekDiv.appendChild(cell);
+    if(dayCounter>days&&i>=offset+days-1)break;
+  }
+}
+
+function buildPalette(){
+  var pal=document.getElementById('palette');
+  pal.innerHTML='';
+  var all=allStickers();
+  for(var i=0;i<all.length;i++){
+    var s=all[i];
+    var el=document.createElement('div');
+    el.className='palette-item'+(editMode?' edit-mode':'');
+    el.innerHTML=s.svg+'<span>'+s.label+'</span><div class="pal-x">x</div>';
+    var xBtn=el.querySelector('.pal-x');
+    (function(si,xb){
+      xb.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(!editMode)return;
+        var isBuiltin=LIB.some(function(b){return b.id===si.id});
+        if(isBuiltin)return;
+        if(!confirm('\u5220\u9664\u8d34\u7eb8\u300c'+si.label+'\u300d\uff1f'))return;
+        userStickers=userStickers.filter(function(u){return u.sticker_id!==si.sticker_id});
+        saveData(window._entries||[],userStickers);
+        buildPalette();
+        buildCalendar();
+      });
+    })(s,xBtn);
+    if(!editMode){
+      (function(sticker,elem){
+        elem.addEventListener('click',function(){
+          if(selectedSticker&&selectedSticker.id===sticker.id){selectedSticker=null;elem.classList.remove('picked');document.getElementById('bar-hint').textContent='';}
+          else{selectedSticker=sticker;document.querySelectorAll('.palette-item').forEach(function(x){x.classList.remove('picked')});elem.classList.add('picked');document.getElementById('bar-hint').textContent='\u2192 \u70b9\u65e5\u671f\u6dfb\u52a0'}
+        });
+      })(s,el);
+    }
+    pal.appendChild(el);
+  }
+  var addBtn=document.createElement('div');
+  addBtn.className='add-sticker-btn';
+  addBtn.innerHTML='+<span>\u6dfb\u52a0</span>';
+  addBtn.addEventListener('click',function(){openAddModal()});
+  pal.appendChild(addBtn);
+}
+
+function openModal(y,m,d){
+  var modal=document.getElementById('modal');
+  document.getElementById('modal-date').textContent=fmtDate(y,m,d);
+  document.getElementById('modal-sub').textContent='\u70b9\u51fb\u8d34\u7eb8\u5220\u9664';
+  var stickersDiv=document.getElementById('modal-stickers');
+  stickersDiv.innerHTML='';
+  var dayEntries=getEntriesForDate(y,m,d);
+  if(dayEntries.length===0){stickersDiv.innerHTML='<p class="empty-hint">\u4eca\u5929\u8fd8\u6ca1\u6709\u8bb0\u5f55 \u2615</p>';}
+  else{
+    for(var i=0;i<dayEntries.length;i++){
+      var e=dayEntries[i];
+      var btn=document.createElement('div');
+      btn.className='modal-sticker-btn';
+      btn.innerHTML=e.sticker_svg||'';
+      btn.style.transform='rotate('+(e.rot||0)+'deg)';
+      (function(entry){
+        btn.addEventListener('click',function(){
+          var all=window._entries||[];
+          all=all.filter(function(x){return x.id!==entry.id});
+          window._entries=all;
+          saveData(all,userStickers);
+          buildCalendar();
+          openModal(y,m,d);
+        });
+      })(e);
+      stickersDiv.appendChild(btn);
+    }
+  }
+  modal.classList.add('show');
+}
+function closeModal(){document.getElementById('modal').classList.remove('show')}
+var chosenSvg=null;
+function openAddModal(){
+  chosenSvg=null;
+  document.getElementById('custom-name').value='';
+  var grid=document.getElementById('add-sticker-grid');
+  grid.innerHTML='';
+  for(var i=0;i<LIB.length;i++){
+    var s=LIB[i];
+    var opt=document.createElement('div');
+    opt.className='add-option';
+    opt.innerHTML=s.svg+'<span>'+s.label+'</span>';
+    (function(si,optel){
+      optel.addEventListener('click',function(){
+        chosenSvg=si.svg;
+        document.querySelectorAll('.add-option').forEach(function(x){x.classList.remove('chosen')});
+        optel.classList.add('chosen');
+      });
+    })(s,opt);
+    grid.appendChild(opt);
+  }
+  document.getElementById('add-modal').classList.add('show');
+}
+function closeAddModal(){document.getElementById('add-modal').classList.remove('show');chosenSvg=null}
+function setLoading(t){document.getElementById('loading-text').textContent=t;document.getElementById('loading').classList.remove('hidden')}
+function hideLoading(){document.getElementById('loading').classList.add('hidden')}
+function showMain(){
+  document.getElementById('screen-main').style.display='flex';
+  var now=new Date();
+  currentYear=now.getFullYear();
+  currentMonth=now.getMonth()+1;
+  loadMonth(currentYear,currentMonth);
+  var opts={month:'long',day:'numeric',weekday:'long'};
+  document.getElementById('today-p').textContent=now.toLocaleDateString('zh-CN',opts);
+}
+function loadMonth(y,m){
+  currentYear=y;currentMonth=m;
+  document.getElementById('month-label').textContent=fmtMonth(y,m);
+  loadData().then(function(){
+    buildCalendar();
+    buildPalette();
+    hideLoading();
+  }).catch(function(e){hideLoading();console.error(e)});
+}
+function init(){
+  setLoading('\u521d\u6b21\u52a0\u8f7d\u4e2d...');
+  loadData().then(function(){
+    showMain();
+  }).catch(function(e){hideLoading();console.error(e)});
+  document.getElementById('prev-btn').addEventListener('click',function(){
+    var m=currentMonth-1,y=currentYear;
+    if(m<1){m=12;y--}
+    selectedSticker=null;document.getElementById('bar-hint').textContent='';
+    loadMonth(y,m);
+  });
+  document.getElementById('next-btn').addEventListener('click',function(){
+    var m=currentMonth+1,y=currentYear;
+    if(m>12){m=1;y++}
+    selectedSticker=null;document.getElementById('bar-hint').textContent='';
+    loadMonth(y,m);
+  });
+  document.getElementById('edit-btn').addEventListener('click',function(){
+    editMode=!editMode;
+    this.classList.toggle('active',editMode);
+    document.getElementById('edit-banner').classList.toggle('show',editMode);
+    document.getElementById('delete-hint').classList.toggle('show',editMode);
+    document.getElementById('bar-label').textContent=editMode?'\u7f16\u8f91\u6a21\u5f0f':'\u9009\u62e9\u8d34\u7eb8\uff0c\u70b9\u65e5\u671f\u6dfb\u52a0';
+    buildPalette();
+    buildCalendar();
+  });
+  document.getElementById('edit-done-btn').addEventListener('click',function(){
+    editMode=false;
+    document.getElementById('edit-btn').classList.remove('active');
+    document.getElementById('edit-banner').classList.remove('show');
+    document.getElementById('delete-hint').classList.remove('show');
+    document.getElementById('bar-label').textContent='\u9009\u62e9\u8d34\u7eb8\uff0c\u70b9\u65e5\u671f\u6dfb\u52a0';
+    buildPalette();
+    buildCalendar();
+  });
+  document.getElementById('modal-close').addEventListener('click',closeModal);
+  document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal()});
+  document.getElementById('add-modal-close').addEventListener('click',function(){
+    if(!chosenSvg){alert('\u8bf7\u5148\u9009\u62e9\u4e00\u4e2a\u56fe\u6807');return}
+    var name=document.getElementById('custom-name').value.trim()||'\u81ea\u5b9a\u4e49';
+    var stickerId='u'+Date.now();
+    var newSticker={id:stickerId,sticker_id:stickerId,sticker_label:name,sticker_svg:chosenSvg};
+    userStickers.push(newSticker);
+    saveData(window._entries||[],userStickers);
+    closeAddModal();
+    buildPalette();
+  });
+  document.getElementById('add-modal').addEventListener('click',function(e){if(e.target===this)closeAddModal()});
+  var startX=0;
+  document.querySelector('.app').addEventListener('touchstart',function(e){startX=e.touches[0].clientX},{passive:true});
+  document.querySelector('.app').addEventListener('touchend',function(e){
+    var dx=e.changedTouches[0].clientX-startX;
+    if(Math.abs(dx)<50)return;
+    if(dx<0)document.getElementById('next-btn').click();
+    else document.getElementById('prev-btn').click();
+  },{passive:true});
+}
+init();
+""".lstrip()
+
+</script>
+</body>
+</html>
